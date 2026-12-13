@@ -1,29 +1,12 @@
-// Single-page app with hash routing. Pages are filled in phase by phase.
+// Single-page app with hash routing. Shared helpers live in util.js, charts in charts.js.
 
 const view = document.getElementById("view");
 
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
-  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const fmt = (n) => Number(n ?? 0).toLocaleString("en-GB");
-const km = (m) => (m == null ? "–" : (m / 1000).toLocaleString("en-GB", { maximumFractionDigits: 1 }));
-const dur = (s) => {
-  if (s == null) return "–";
-  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
-  return h ? `${h}h${String(m).padStart(2, "0")}` : `${m}m`;
-};
-const date = (iso) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
-const CAT_LABEL = { road: "Road", gravel: "Gravel", indoor: "Indoor", mtb: "MTB", other: "Other" };
-const TSS_SOURCE = { power: "From power and FTP", hr: "From heart rate and LTHR (no power)",
-                     estimated: "Estimated from duration — set your FTP / LTHR in Settings" };
-const tip = (label, text) => `<abbr title="${esc(text)}">${label}</abbr>`;
-const SOURCE_LABEL = { upload: "Uploaded", folder: "Folder", archive: "Archive" };
+import { dispose } from "./charts.js";
+import { ridePage, rideAfter } from "./ride.js";
+import { api, CAT_LABEL, categoryChips as chips, date, dur, esc, fmt, km, SOURCE_LABEL, tip, TSS_SOURCE } from "./util.js";
 
-async function api(url, opts) {
-  const r = await fetch(url, opts);
-  const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(body.error || body.detail || `Request failed (${r.status})`);
-  return body;
-}
+const categoryChips = (s) => chips(s.by_category);
 const getStatus = () => api("/api/status");
 
 function addRidesPrompt(s) {
@@ -36,12 +19,6 @@ function addRidesPrompt(s) {
     </ul>
     <p class="muted">Only rides are kept — road, gravel, indoor, MTB and e-bike. The same ride is never added twice.</p>
   </div>`;
-}
-
-function categoryChips(s) {
-  return `<div class="chips">${Object.entries(s.by_category).filter(([, n]) => n)
-    .map(([c, n]) => `<span class="chip"><i class="dot cat-${c}"></i>${CAT_LABEL[c]} <strong>${fmt(n)}</strong></span>`)
-    .join("")}</div>`;
 }
 
 // ---------------------------------------------------------------- import (archive) card
@@ -144,7 +121,7 @@ async function loadRides() {
   }
   const rows = data.rides.map((r) => `<tr>
       <td class="nowrap">${date(r.start_date_local)}</td>
-      <td>${esc(r.name || "Ride")}</td>
+      <td><a href="#/ride/${r.id}">${esc(r.name || "Ride")}</a></td>
       <td><span class="chip small"><i class="dot cat-${r.category}"></i>${CAT_LABEL[r.category]}</span></td>
       <td class="num">${km(r.distance_m)}</td>
       <td class="num">${dur(r.moving_time_s)}</td>
@@ -454,15 +431,29 @@ pages.settings.after = async () => {
 
 // ---------------------------------------------------------------- router
 
-const ROUTES = { "": "overview", periods: "periods", activities: "activities", settings: "settings" };
+const ROUTES = { "": "overview", periods: "periods", activities: "activities", settings: "settings", ride: "ride" };
+const NAV_OF = { ride: "activities" };
+
+pages.ride = (_params, id) => ridePage(id);
+pages.ride.after = rideAfter;
+
+let lastPage = null, lastArg = null;
 
 async function render() {
   const [path, query = ""] = location.hash.replace(/^#\/?/, "").split("?");
-  const name = ROUTES[path.split("/")[0]] ?? "overview";
-  document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("active", a.dataset.route === name));
+  const [first, arg] = path.split("/");
+  const name = ROUTES[first] ?? "overview";
+  const nav = NAV_OF[name] ?? name;
+  document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("active", a.dataset.route === nav));
   clearTimeout(pollTimer);
+  dispose();
+  if (name !== lastPage || arg !== lastArg) view.innerHTML = `<p class="muted loading">Loading…</p>`;
+  lastPage = name; lastArg = arg;
   try {
-    view.innerHTML = await pages[name](new URLSearchParams(query));
+    const html = await pages[name](new URLSearchParams(query), arg);
+    dispose();
+    view.innerHTML = html;
+    if (name === "ride") scrollTo(0, 0);
     await pages[name].after?.();
   } catch (e) {
     view.innerHTML = `<div class="notice error">${esc(e.message)}</div>`;
@@ -476,6 +467,7 @@ document.getElementById("theme-toggle").addEventListener("click", () => {
     : matchMedia("(prefers-color-scheme: dark)").matches;
   root.dataset.theme = dark ? "light" : "dark";
   localStorage.setItem("theme", root.dataset.theme);
+  render(); // charts read their colours from the theme
 });
 
 window.addEventListener("hashchange", render);

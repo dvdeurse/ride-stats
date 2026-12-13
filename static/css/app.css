@@ -14,6 +14,12 @@
   --cat-indoor: #8a5cd1;
   --cat-mtb: #6a8f2a;
   --cat-other: #8b95a1;
+  /* data series */
+  --c-watts: #8a5cd1; --c-hr: #e0475b; --c-cadence: #d9a21b; --c-speed: #2f7de1;
+  --c-altitude: #7d8b99; --c-temp: #e07b39;
+  --c-ctl: #2f7de1; --c-atl: #e0475b; --c-tsb: #d9a21b;
+  /* zones Z1 → Z7 */
+  --z1: #9aa5b1; --z2: #2f7de1; --z3: #1f9d55; --z4: #d9a21b; --z5: #e07b39; --z6: #e0475b; --z7: #8a2be2;
   --radius: 10px;
   color-scheme: light;
 }
@@ -126,3 +132,29 @@ tr.muted td { opacity: .6; }
   color: var(--text); font: inherit; }
 abbr[title] { text-decoration: underline dotted; cursor: help; }
 sup { font-size: .65rem; margin-left: .1rem; }
+
+/* ---------------------------------------------------------------- charts, ride detail */
+.chart { width: 100%; }
+.map { height: 380px; border-radius: 8px; z-index: 0; }
+.map-card { padding: .5rem; }
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr)); gap: 0 1rem; }
+.crumbs { margin: 0 0 .25rem; font-size: .9rem; }
+.crumbs a { text-decoration: none; }
+.title-row h1 { margin-bottom: .1rem; }
+.title-row p { margin-top: 0; }
+.description { white-space: pre-line; margin: 0 0 1rem; }
+.stats.big { grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); margin: 0; }
+.stats em { font-style: normal; color: var(--muted); font-size: .75rem; }
+.stats sup { color: var(--muted); }
+.row.spread { justify-content: space-between; }
+.small { font-size: .85rem; }
+.selection { border-top: 1px solid var(--border); margin-top: .5rem; padding-top: .75rem; }
+.selection .stats { margin: .25rem 0 0; }
+table.compact th, table.compact td { padding: .3rem .5rem; }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+details summary { cursor: pointer; }
+h2.inline { display: inline; }
+.empty { color: var(--muted); padding: 1.5rem 0; text-align: center; margin: 0; }
+.loading { padding: 2rem 0; }
+.leaflet-container { font: inherit; background: var(--bg); }

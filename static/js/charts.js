@@ -1,0 +1,98 @@
+// ECharts / Leaflet helpers: theming and clean-up between pages.
+
+import { css, durLabel } from "./util.js";
+
+const live = new Set();   // chart instances and maps of the current page
+
+export function dispose() {
+  for (const x of live) {
+    if (x.dispose) x.dispose(); else x.remove?.();
+  }
+  live.clear();
+}
+
+addEventListener("resize", () => {
+  for (const x of live) {
+    if (x.resize) x.resize(); else x.invalidateSize?.();
+  }
+});
+
+export function theme() {
+  return {
+    text: css("--text"), muted: css("--muted"), border: css("--border"), surface: css("--surface"),
+    accent: css("--accent"), watts: css("--c-watts"), hr: css("--c-hr"), cadence: css("--c-cadence"),
+    speed: css("--c-speed"), altitude: css("--c-altitude"), temp: css("--c-temp"),
+    ctl: css("--c-ctl"), atl: css("--c-atl"), tsb: css("--c-tsb"),
+    cat: Object.fromEntries(["road", "gravel", "indoor", "mtb", "other"].map((c) => [c, css(`--cat-${c}`)])),
+    zones: [1, 2, 3, 4, 5, 6, 7].map((i) => css(`--z${i}`)),
+  };
+}
+
+/** Create a chart in element `el` (id or node) with the app's look. */
+export function chart(el, option) {
+  const node = typeof el === "string" ? document.getElementById(el) : el;
+  if (!node || !window.echarts) return null;
+  const th = theme();
+  const c = echarts.init(node, null, { renderer: "canvas" });
+  c.setOption({
+    backgroundColor: "transparent",
+    textStyle: { color: th.text, fontFamily: getComputedStyle(document.body).fontFamily },
+    animationDuration: 300,
+    ...option,
+  });
+  live.add(c);
+  return c;
+}
+
+/** Axis styling shared by all charts. */
+export function axis(extra = {}) {
+  const th = theme();
+  return {
+    axisLine: { lineStyle: { color: th.border } },
+    axisTick: { show: false },
+    axisLabel: { color: th.muted },
+    splitLine: { lineStyle: { color: th.border, type: "dashed" } },
+    nameTextStyle: { color: th.muted },
+    ...extra,
+  };
+}
+
+export function tooltip(extra = {}) {
+  const th = theme();
+  return {
+    backgroundColor: th.surface, borderColor: th.border, textStyle: { color: th.text, fontSize: 12 },
+    confine: true, ...extra,
+  };
+}
+
+/** Power-curve style x-axis: log scale with labels at round durations. */
+export function durationAxis() {
+  return axis({
+    type: "log", logBase: 10, min: 1, max: 18000,
+    axisLabel: {
+      color: theme().muted,
+      customValues: [1, 5, 15, 60, 300, 1200, 3600, 18000],
+      formatter: (v) => durLabel(v),
+    },
+    axisTick: { show: false, customValues: [1, 5, 15, 60, 300, 1200, 3600, 18000] },
+    splitLine: { show: true, lineStyle: { color: theme().border, type: "dashed" } },
+  });
+}
+
+export function leafletMap(el, track, { interactive = true } = {}) {
+  const node = typeof el === "string" ? document.getElementById(el) : el;
+  if (!node || !window.L) return null;
+  const map = L.map(node, { scrollWheelZoom: false, zoomControl: interactive, attributionControl: true });
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  }).addTo(map);
+  live.add(map);
+  if (track?.length) {
+    const line = L.polyline(track, { color: css("--accent"), weight: 4, opacity: 0.9 }).addTo(map);
+    map.fitBounds(line.getBounds(), { padding: [16, 16] });
+    L.circleMarker(track[0], { radius: 6, color: "#fff", weight: 2, fillColor: "#1f9d55", fillOpacity: 1 }).addTo(map);
+    L.circleMarker(track[track.length - 1], { radius: 6, color: "#fff", weight: 2, fillColor: "#d64545", fillOpacity: 1 }).addTo(map);
+  }
+  return map;
+}

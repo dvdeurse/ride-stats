@@ -20,6 +20,7 @@ from app.metrics import jobs
 from app.metrics.compute import after_change
 from app.metrics.load import rebuild_daily_load
 from app.metrics.records import power_curve, records
+from app.api import ride_detail
 
 STATIC_DIR = PROJECT_ROOT / "static"
 log = logging.getLogger("rides")
@@ -207,6 +208,33 @@ async def set_bike_kind(request: Request, body: BikeKind):
     if result.get("deleted"):
         await asyncio.to_thread(rebuild_daily_load, conn)
     return result
+
+
+# ---------------------------------------------------------------- ride detail
+
+@app.get("/api/rides/{ride_id}")
+async def get_ride(request: Request, ride_id: int):
+    data = await asyncio.to_thread(_with_conn, request, ride_detail.detail, ride_id)
+    if data is None:
+        return JSONResponse({"error": "Ride not found"}, status_code=404)
+    return data
+
+
+@app.get("/api/rides/{ride_id}/range")
+async def get_ride_range(request: Request, ride_id: int, start: int = Query(..., ge=0), end: int = Query(..., ge=0)):
+    data = await asyncio.to_thread(_with_conn, request, ride_detail.ride_range, ride_id, start, end)
+    if data is None:
+        return JSONResponse({"error": "Ride not found"}, status_code=404)
+    return data
+
+
+def _with_conn(request: Request, fn, *args):
+    """Run read-only work on its own connection (off the event loop)."""
+    conn = db.connect(request.app.state.settings.database_path)
+    try:
+        return fn(conn, *args)
+    finally:
+        conn.close()
 
 
 # ---------------------------------------------------------------- training settings + metrics

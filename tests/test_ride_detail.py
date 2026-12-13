@@ -1,0 +1,81 @@
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+from app import db
+from app.api.ride_detail import Ride1HzFull, km_splits, range_stats
+from app.config import Settings
+from app.importer.export import run_import
+from app.metrics.compute import compute_all
+from tests.test_import import build_export
+
+
+def synthetic(n=1200, watts=200.0):
+    t = np.arange(n)
+    return {
+        "time": t.astype(np.int32),
+        "distance": (t * 10.0).astype(np.float32),            # 36 km/h
+        "altitude": (t * 0.05).astype(np.float32),            # steady 0.5 % climb
+        "watts": np.full(n, watts, dtype=np.float32),
+        "heartrate": np.full(n, 150, dtype=np.float32),
+        "latlng": np.column_stack([50 + t * 1e-5, 3 + t * 1e-5]).astype(np.float64),
+    }
+
+
+def test_range_stats():
+    r = Ride1HzFull(synthetic())
+    s = range_stats(r, 100, 699, ftp=250, weight=70)
+    assert s["elapsed_s"] == 600 and s["moving_s"] == 600
+    assert s["distance_m"] == pytest.approx(5990)
+    assert s["avg_speed_kmh"] == pytest.approx(35.9, abs=0.1)
+    assert s["np"] == pytest.approx(200) and s["intensity_factor"] == pytest.approx(0.8)
+    assert s["avg_hr"] == 150 and s["watts_per_kg"] == pytest.approx(200 / 70)
+    assert s["elevation_change_m"] == pytest.approx(29.95)
+
+
+def test_splits_per_km():
+    sp = km_splits(Ride1HzFull(synthetic()))
+    assert [x["km"] for x in sp] == list(range(1, 13))
+    assert sp[0]["moving_s"] == 101 and sp[0]["avg_speed_kmh"] == pytest.approx(36, abs=0.5)
+
+
+def test_pause_is_not_moving():
+    s = synthetic(1200)
+    keep = (s["time"] < 400) | (s["time"] >= 1000)       # 10 min stop
+    s = {k: v[keep] for k, v in s.items()}
+    r = Ride1HzFull(s)
+    st = range_stats(r, 0, 1199, None, None)
+    assert st["elapsed_s"] == 1200 and st["moving_s"] == 600
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    settings = Settings(database_path=tmp_path / "d.db", watch_dir=tmp_path / "in", files_dir=tmp_path / "f")
+    conn = db.connect(settings.database_path)
+    db.migrate(conn)
+    run_import(conn, build_export(tmp_path), settings, workers=1)
+    conn.execute("INSERT INTO athlete_settings (effective_from, ftp, lthr) VALUES ('2010-01-01', 250, 165)")
+    conn.commit()
+    compute_all(conn)
+    conn.close()
+    monkeypatch.setattr("app.main.get_settings", lambda: settings)
+    from app.main import app
+    with TestClient(app) as c:
+        yield c, settings
+
+
+def test_ride_detail_api(client):
+    c, settings = client
+    conn = db.connect(settings.database_path)
+    ids = {r["name"]: r["id"] for r in conn.execute("SELECT id, name FROM activities")}
+    d = c.get(f"/api/rides/{ids['Morning Ride']}").json()
+    assert d["ride"]["name"] == "Morning Ride" and d["track"] and d["series"]["watts"]
+    assert len(d["power_zones"]) == 7 and d["power_curve"]["ride"]
+    assert d["best_efforts"][0]["badge"] == "year"   # the 2016 TCX ride (250 W) holds the all-time best
+    zwift = c.get(f"/api/rides/{ids['Zwift - Watopia']}").json()
+    assert zwift["track"] is None and "latlng" not in zwift["series"]       # no fake map for indoor
+    manual = c.get(f"/api/rides/{ids['Manual ride']}").json()
+    assert "series" not in manual and manual["metrics"]["tss_source"] == "estimated"
+    rng = c.get(f"/api/rides/{ids['Morning Ride']}/range?start=60&end=359").json()
+    assert rng["elapsed_s"] == 300 and rng["np"] > 0
+    assert c.get("/api/rides/999999").status_code == 404

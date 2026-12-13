@@ -307,7 +307,9 @@ curve werken op de tijdreeks met nullen voor stilstand (zoals gangbaar).
 3. **Berekeningen** ✅: NP/IF/TSS/zones/power curve per rit, `daily_load` (CTL/ATL/TSB), records,
    met **unit tests** op synthetische data; eenvoudige trainingsinstellingen (FTP, LTHR, max HR, gewicht
    met datum) zodat TSS meteen kan; categorie per fiets (gravel via dirt distance)
-4. **Activity detail**-pagina
+4. **Activity detail**-pagina ✅: kaart, gekoppelde grafieken (slepen = selecteren → statistieken van
+   dat stuk + markering op de kaart), zones, power curve tegenover beste ooit/90 dagen, best efforts
+   met badges, laps en km-splits (klikbaar). Klimmen en matched rides volgen in fase 8.
 5. **Overview**-pagina
 6. **Year & Month**-pagina + goals
 7. **Schattingen** (FTP/CP/W', max HR, LTHR) + settings met historiek + herberekening
