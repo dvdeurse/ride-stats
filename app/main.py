@@ -18,7 +18,8 @@ from app.cycling import BIKE_KINDS, CATEGORIES
 from app.importer import folder, ingest, runner
 from app.metrics import jobs
 from app.metrics.compute import after_change
-from app.metrics.load import rebuild_daily_load
+from app.metrics import estimates
+from app.metrics.compute import refresh_aggregates
 from app.metrics.records import power_curve, records
 from app.api import overview, periods, ride_detail
 
@@ -165,7 +166,7 @@ async def delete_ride(request: Request, ride_id: int):
     conn = request.app.state.db
     if not ingest.delete_ride(conn, ride_id, request.app.state.settings):
         return JSONResponse({"error": "Ride not found"}, status_code=404)
-    await asyncio.to_thread(rebuild_daily_load, conn)
+    await asyncio.to_thread(refresh_aggregates, conn)
     return {"deleted": ride_id}
 
 
@@ -221,7 +222,7 @@ async def set_bike_kind(request: Request, body: BikeKind):
         return JSONResponse({"error": "Unknown bike"}, status_code=404)
     result = ingest.set_bike_kind(conn, body.id, body.kind, request.app.state.settings)
     if result.get("deleted"):
-        await asyncio.to_thread(rebuild_daily_load, conn)
+        await asyncio.to_thread(refresh_aggregates, conn)
     return result
 
 
@@ -302,6 +303,23 @@ async def delete_athlete_settings(request: Request, row_id: int):
         conn.execute("DELETE FROM athlete_settings WHERE id = ?", (row_id,))
     jobs.start_recompute(request.app.state.settings.database_path)
     return {"ok": True}
+
+
+@app.get("/api/estimates")
+async def get_estimates(request: Request):
+    return await asyncio.to_thread(_with_conn, request, estimates.current)
+
+
+@app.get("/api/estimates/history")
+async def get_estimates_history(request: Request):
+    return await asyncio.to_thread(_with_conn, request, estimates.history)
+
+
+@app.post("/api/estimates/apply-history")
+async def apply_estimates_history(request: Request):
+    n = await asyncio.to_thread(estimates.apply_history, request.app.state.db)
+    jobs.start_recompute(request.app.state.settings.database_path)
+    return {"rows": n}
 
 
 @app.post("/api/metrics/recompute")

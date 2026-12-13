@@ -3,6 +3,7 @@
 const view = document.getElementById("view");
 
 import { dispose } from "./charts.js";
+import { estimatesAfter, estimatesCard, historyAfter, historyCard } from "./estimates.js";
 import { overviewAfter, overviewPage } from "./overview.js";
 import { periodsAfter, periodsPage } from "./periods.js";
 import { ridePage, rideAfter } from "./ride.js";
@@ -126,7 +127,7 @@ async function trainingCard() {
   const d = await api("/api/athlete-settings");
   const rc = d.recompute;
   const rows = d.history.map((h) => `<tr>
-      <td class="nowrap">${esc(h.effective_from)}</td>
+      <td class="nowrap">${esc(h.effective_from)}${h.source === "estimate" ? ` <span class="badge muted" title="Filled in from the estimates">est.</span>` : ""}</td>
       <td class="num">${h.ftp ?? "–"}</td><td class="num">${h.lthr ?? "–"}</td><td class="num">${h.max_hr ?? "–"}</td>
       <td class="num">${h.rest_hr ?? "–"}</td><td class="num">${h.weight ?? "–"}</td>
       <td class="hide-sm">${h.hr_zone_model === "pct_max_hr" ? "% max HR" : h.hr_zone_model ? "Friel (LTHR)" : "–"}</td>
@@ -179,7 +180,7 @@ const pages = {
   async overview() {
     const s = await getStatus();
     if (!s.rides) return `<h1>Overview</h1>${addRidesPrompt(s)}`;
-    return overviewPage(s);
+    return overviewPage(s, await estimatesCard());
   },
 
   periods: periodsPage,
@@ -190,6 +191,7 @@ const pages = {
     const s = await getStatus();
     return `<h1>Settings</h1>
       ${await trainingCard()}
+      ${historyCard()}
       ${await folderCard()}
       ${await bikesCard()}
       <div class="card">
@@ -212,6 +214,7 @@ const pages = {
 pages.activities.after = ridesAfter;
 
 pages.settings.after = async () => {
+  historyAfter(render);
   const sf = document.getElementById("settings-form");
   sf.addEventListener("submit", async (ev) => {
     ev.preventDefault();
@@ -287,7 +290,7 @@ pages.settings.after = async () => {
 const ROUTES = { "": "overview", periods: "periods", activities: "activities", settings: "settings", ride: "ride" };
 const NAV_OF = { ride: "activities" };
 
-pages.overview.after = overviewAfter;
+pages.overview.after = () => { estimatesAfter(render); return overviewAfter(); };
 pages.periods.after = periodsAfter;
 pages.ride = (_params, id) => ridePage(id);
 pages.ride.after = rideAfter;

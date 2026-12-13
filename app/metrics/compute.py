@@ -131,8 +131,14 @@ def compute_all(conn: sqlite3.Connection, only_missing: bool = False,
             compute_activity(conn, aid, resolver)
             if progress and (i % 25 == 0 or i == len(ids)):
                 progress(i, len(ids))
-        days = rebuild_daily_load(conn)
+        days, _ = refresh_aggregates(conn)
         return {"rides": len(ids), "days": days, "seconds": round(time.time() - started, 1)}
+
+
+def refresh_aggregates(conn: sqlite3.Connection) -> tuple[int, int]:
+    """Rebuild what is derived from all rides together: daily load and the estimate history."""
+    from app.metrics.estimates import rebuild_estimates
+    return rebuild_daily_load(conn), rebuild_estimates(conn)
 
 
 def after_change(conn: sqlite3.Connection) -> dict:

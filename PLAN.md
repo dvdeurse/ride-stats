@@ -317,7 +317,10 @@ curve werken op de tijdreeks met nullen voor stilstand (zoals gangbaar).
    dezelfde dagen vorig jaar), cumulatieve grafiek (afstand/tijd/klimmen/TSS) tegenover vorige jaren,
    verdeling per type, power curve, tijd in zones, rittenlijst; doelen per jaar/maand met voortgang,
    "on track" en benodigde km/week. Rides-lijst kreeg filters op type, fiets en periode.
-7. **Schattingen** (FTP/CP/W', max HR, LTHR) + settings met historiek + herberekening
+7. **Schattingen** ✅ (FTP/CP/W', max HR, LTHR) + settings met historiek + herberekening: wekelijkse
+   historiek (venster 90 dagen, max HR 2 jaar), betrouwbaarheid met uitleg, basis met links naar de ritten,
+   voorstel om met één klik bij te werken, en "Fill in past values from estimates" voor de periode vóór
+   je eerste eigen waarde. Max HR = tweede hoogste ritmaximum (één uitschieter telt niet).
 8. **Matched rides**, klimdetectie, heatmap
 9. Afwerking: design, thema's, responsive, lege toestanden, README met installatie-instructies
 

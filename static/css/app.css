@@ -191,3 +191,9 @@ table.records td.num { white-space: nowrap; }
 .filters { gap: .6rem; }
 .filters input[type="search"] { min-width: 12rem; }
 table.rides td:nth-child(2) { min-width: 11rem; }
+
+/* ---------------------------------------------------------------- estimates */
+.suggestion { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  border: 1px solid var(--accent); border-radius: 8px; padding: .6rem .8rem; margin-top: .75rem; }
+.small-btn { font-size: .85rem; padding: .3rem .7rem; }
+.stats span .badge { margin-left: .25rem; font-size: .65rem; }
