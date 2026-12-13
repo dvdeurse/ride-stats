@@ -20,7 +20,7 @@ from app.metrics import jobs
 from app.metrics.compute import after_change
 from app.metrics.load import rebuild_daily_load
 from app.metrics.records import power_curve, records
-from app.api import overview, ride_detail
+from app.api import overview, periods, ride_detail
 
 STATIC_DIR = PROJECT_ROOT / "static"
 log = logging.getLogger("rides")
@@ -105,11 +105,26 @@ _SORTS = {"date": "a.start_ts", "distance": "a.distance_m", "time": "a.moving_ti
 
 @app.get("/api/rides")
 async def list_rides(request: Request, q: str = "", offset: int = Query(0, ge=0),
-                     limit: int = Query(50, ge=1, le=500), sort: str = "date", desc: bool = True):
+                     limit: int = Query(50, ge=1, le=500), sort: str = "date", desc: bool = True,
+                     category: str = "", bike: str = "", since: str = "", until: str = ""):
     conn = request.app.state.db
-    where, args = "", []
+    conds, args = [], []
     if q.strip():
-        where, args = "WHERE a.name LIKE ?", [f"%{q.strip()}%"]
+        conds.append("a.name LIKE ?")
+        args.append(f"%{q.strip()}%")
+    if category:
+        conds.append("a.category = ?")
+        args.append(category)
+    if bike:
+        conds.append("a.gear_id = ?")
+        args.append(bike)
+    if since:
+        conds.append("a.start_date_local >= ?")
+        args.append(since)
+    if until:
+        conds.append("a.start_date_local < ?")
+        args.append(until)
+    where = f"WHERE {' AND '.join(conds)}" if conds else ""
     order = f"{_SORTS.get(sort, 'a.start_ts')} {'DESC' if desc else 'ASC'} NULLS LAST, a.id DESC"
     total = conn.execute(f"SELECT COUNT(*) FROM activities a {where}", args).fetchone()[0]
     rows = conn.execute(
@@ -317,6 +332,39 @@ async def get_records(request: Request, since: str | None = None, until: str | N
 async def get_power_curve(request: Request, since: str | None = None, until: str | None = None,
                           category: str | None = None, per_kg: bool = False):
     return {"curve": await asyncio.to_thread(_with_conn, request, power_curve, since, until, category, per_kg)}
+
+
+@app.get("/api/periods/{year}")
+async def get_period(request: Request, year: int, month: int | None = Query(None, ge=1, le=12),
+                     metric: str = "distance_km"):
+    if metric not in periods.CUMULATIVE_METRICS:
+        return JSONResponse({"error": "Unknown metric"}, status_code=400)
+    return await asyncio.to_thread(_with_conn, request, periods.period_page, year, month, metric)
+
+
+class GoalIn(BaseModel):
+    period_type: str
+    period: str
+    metric: str
+    target: float
+
+
+@app.put("/api/goals")
+async def put_goal(request: Request, body: GoalIn):
+    ok = (body.period_type == "year" and re.fullmatch(r"\d{4}", body.period)) or \
+         (body.period_type == "month" and re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", body.period))
+    if not ok or body.metric not in periods.GOAL_METRICS:
+        return JSONResponse({"error": "Invalid goal"}, status_code=400)
+    conn = request.app.state.db
+    with conn:
+        if body.target <= 0:
+            conn.execute("DELETE FROM goals WHERE period_type = ? AND period = ? AND metric = ?",
+                         (body.period_type, body.period, body.metric))
+        else:
+            conn.execute("""INSERT INTO goals (period_type, period, metric, target) VALUES (?, ?, ?, ?)
+                            ON CONFLICT (period_type, period, metric) DO UPDATE SET target = excluded.target""",
+                         (body.period_type, body.period, body.metric, body.target))
+    return {"ok": True}
 
 
 @app.get("/api/overview")

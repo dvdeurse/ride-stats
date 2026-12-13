@@ -104,3 +104,37 @@ def test_weekly_and_log_dates():
     from app.api.overview import week_start
     assert week_start(date(2026, 12, 13)) == date(2026, 12, 7)     # Sunday → Monday before
     assert week_start(date(2026, 12, 7)) == date(2026, 12, 7)
+
+
+def test_periods_and_goals(client):
+    c, _ = client
+    d = c.get("/api/periods/2026?month=5").json()
+    assert d["current"]["total"]["rides"] == 3 and d["since"] == "2026-05-01" and d["until"] == "2026-06-01"
+    assert d["cumulative"]["series"][0]["year"] == 2026 and len(d["cumulative"]["series"][0]["values"]) == 31
+    assert c.put("/api/goals", json={"period_type": "month", "period": "2026-05", "metric": "distance_km",
+                                      "target": 10}).json()["ok"]
+    assert c.put("/api/goals", json={"period_type": "year", "period": "26", "metric": "hours",
+                                      "target": 1}).status_code == 400
+    g = c.get("/api/periods/2026?month=5").json()["goals"]
+    assert len(g) == 1 and g[0]["status"] in ("done", "missed")
+    c.put("/api/goals", json={"period_type": "month", "period": "2026-05", "metric": "distance_km", "target": 0})
+    assert c.get("/api/periods/2026?month=5").json()["goals"] == []
+    rides = c.get("/api/rides?since=2026-05-01&until=2026-06-01&category=gravel").json()
+    assert rides["total"] == 1
+
+
+def test_goal_status_math(tmp_path):
+    from datetime import date
+
+    from app.api.periods import goals_for
+    conn = db.connect(tmp_path / "g.db")
+    db.migrate(conn)
+    conn.execute("INSERT INTO goals (period_type, period, metric, target) VALUES ('year', '2026', 'distance_km', 1000)")
+    conn.execute("""INSERT INTO activities (id, name, sport_type, category, start_date, start_date_local, start_ts,
+                    distance_m, moving_time_s, raw_json) VALUES (1, 'r', 'Ride', 'road', '2026-01-10T08:00:00Z',
+                    '2026-01-10T09:00:00', 1768032000, 300000, 36000, '{}')""")
+    conn.commit()
+    [g] = goals_for(conn, 2026, None, today=date(2026, 4, 1))       # 25 % of the year gone, 30 % done
+    assert g["status"] == "on_track" and g["projected"] > 1000
+    [g] = goals_for(conn, 2026, None, today=date(2026, 7, 1))       # 50 % gone, 30 % done
+    assert g["status"] == "behind" and g["remaining_per_week"] == pytest.approx(700 / (184 / 7), rel=0.01)

@@ -313,7 +313,10 @@ curve werken op de tijdreeks met nullen voor stilstand (zoals gangbaar).
 5. **Overview**-pagina ✅: vandaag (fitness/fatigue/form/ramp), fitness & freshness met periodekeuze,
    wekelijkse belasting, training log (kalender), power curve (periode, W of W/kg, klik → rit),
    totalen per categorie, records, km per fiets. Schattingen volgen in fase 7, heatmap in fase 8.
-6. **Year & Month**-pagina + goals
+6. **Year & Month**-pagina + goals ✅: jaar/maand kiezen, totalen met vergelijking (lopende periode:
+   dezelfde dagen vorig jaar), cumulatieve grafiek (afstand/tijd/klimmen/TSS) tegenover vorige jaren,
+   verdeling per type, power curve, tijd in zones, rittenlijst; doelen per jaar/maand met voortgang,
+   "on track" en benodigde km/week. Rides-lijst kreeg filters op type, fiets en periode.
 7. **Schattingen** (FTP/CP/W', max HR, LTHR) + settings met historiek + herberekening
 8. **Matched rides**, klimdetectie, heatmap
 9. Afwerking: design, thema's, responsive, lege toestanden, README met installatie-instructies

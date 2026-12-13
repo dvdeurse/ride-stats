@@ -4,7 +4,9 @@ const view = document.getElementById("view");
 
 import { dispose } from "./charts.js";
 import { overviewAfter, overviewPage } from "./overview.js";
+import { periodsAfter, periodsPage } from "./periods.js";
 import { ridePage, rideAfter } from "./ride.js";
+import { RESULT_CLASS, RESULT_LABEL, ridesAfter, ridesPage } from "./rides.js";
 import { api, CAT_LABEL, categoryChips as chips, date, dur, esc, fmt, km, SOURCE_LABEL, tip, TSS_SOURCE } from "./util.js";
 
 const categoryChips = (s) => chips(s.by_category);
@@ -65,119 +67,6 @@ function pollImport(runId) {
     else render(); // refresh counts and re-enable the form
   };
   tick();
-}
-
-// ---------------------------------------------------------------- rides page
-
-const ridesState = { q: "", sort: "date", desc: true, offset: 0, limit: 50 };
-
-const RESULT_CLASS = { added: "ok", duplicate: "warn", deleted: "warn", not_a_ride: "warn", error: "error" };
-const RESULT_LABEL = { added: "Added", duplicate: "Already there", deleted: "Deleted earlier", not_a_ride: "Skipped", error: "Failed" };
-
-function uploadZone() {
-  return `<div class="card dropzone" id="dropzone">
-    <input type="file" id="file-input" multiple accept=".fit,.gz,.gpx,.tcx" hidden>
-    <p><strong>Drop FIT files here</strong> or <button class="linklike" id="browse">browse</button></p>
-    <p class="muted">.fit, .fit.gz, .gpx or .tcx — several at once is fine. Rides that are already in the app are refused.</p>
-    <ul id="upload-results" class="results"></ul>
-  </div>`;
-}
-
-async function uploadFiles(fileList) {
-  const list = document.getElementById("upload-results");
-  let added = 0;
-  for (const file of fileList) {
-    const li = document.createElement("li");
-    li.innerHTML = `<span class="muted">${esc(file.name)} — uploading…</span>`;
-    list.prepend(li);
-    let res;
-    try {
-      res = await api(`/api/rides/upload?filename=${encodeURIComponent(file.name)}`, {
-        method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file,
-      });
-    } catch (e) {
-      res = { status: "error", message: e.message };
-    }
-    if (res.status === "added") added++;
-    li.innerHTML = `<span class="badge ${RESULT_CLASS[res.status]}">${RESULT_LABEL[res.status]}</span>
-      ${esc(file.name)} <span class="muted">— ${esc(res.message)}</span>`;
-  }
-  if (added) loadRides();
-}
-
-function sortHeader(key, label, cls = "") {
-  const active = ridesState.sort === key;
-  return `<th class="${cls}"><button class="sort ${active ? "active" : ""}" data-sort="${key}">${label}${
-    active ? (ridesState.desc ? " ↓" : " ↑") : ""}</button></th>`;
-}
-
-async function loadRides() {
-  const slot = document.getElementById("rides-table");
-  if (!slot) return;
-  const { q, sort, desc, offset, limit } = ridesState;
-  const data = await api(`/api/rides?${new URLSearchParams({ q, sort, desc, offset, limit })}`);
-  if (!data.total) {
-    slot.innerHTML = `<p class="muted">${q ? "No rides match your search." : "No rides yet."}</p>`;
-    return;
-  }
-  const rows = data.rides.map((r) => `<tr>
-      <td class="nowrap">${date(r.start_date_local)}</td>
-      <td><a href="#/ride/${r.id}">${esc(r.name || "Ride")}</a></td>
-      <td><span class="chip small"><i class="dot cat-${r.category}"></i>${CAT_LABEL[r.category]}</span></td>
-      <td class="num">${km(r.distance_m)}</td>
-      <td class="num">${dur(r.moving_time_s)}</td>
-      <td class="num">${r.elevation_gain_m == null ? "–" : fmt(Math.round(r.elevation_gain_m))}</td>
-      <td class="num">${r.np == null ? "–" : Math.round(r.np)}</td>
-      <td class="num" title="${TSS_SOURCE[r.tss_source] || ""}">${r.tss == null ? "–" : Math.round(r.tss)}${
-        r.tss_source && r.tss_source !== "power" ? `<sup class="muted">${r.tss_source === "hr" ? "hr" : "est"}</sup>` : ""}</td>
-      <td class="num hide-sm">${r.avg_hr == null ? "–" : Math.round(r.avg_hr)}</td>
-      <td class="muted hide-sm">${SOURCE_LABEL[r.source] || ""}</td>
-      <td class="nowrap">${r.strava_id
-        ? `<a href="https://www.strava.com/activities/${r.strava_id}" target="_blank" rel="noopener" title="Open on Strava">Strava ↗</a>`
-        : `<button class="linklike muted link-strava" data-id="${r.id}" title="Add the Strava link">+ link</button>`}</td>
-      <td><button class="icon-btn del" data-id="${r.id}" data-name="${esc(r.name || "Ride")}" title="Delete ride" aria-label="Delete ride">✕</button></td>
-    </tr>`).join("");
-  const last = Math.min(offset + limit, data.total);
-  slot.innerHTML = `<div class="table-wrap"><table class="rides">
-      <thead><tr>${sortHeader("date", "Date")}${sortHeader("name", "Name")}<th>Type</th>
-        ${sortHeader("distance", "km", "num")}${sortHeader("time", "Time", "num")}${sortHeader("elevation", "Elev. m", "num")}
-        ${sortHeader("np", tip("NP", "Normalized Power: your power adjusted for surges, in watts"), "num")}
-        ${sortHeader("tss", tip("TSS", "Training Stress Score: load of the ride. 100 = one hour at FTP"), "num")}
-        ${sortHeader("hr", "Avg HR", "num hide-sm")}
-        <th class="hide-sm">Source</th><th>Strava</th><th></th></tr></thead>
-      <tbody>${rows}</tbody></table></div>
-    <div class="row pager">
-      <span class="muted">${fmt(offset + 1)}–${fmt(last)} of ${fmt(data.total)}</span>
-      <span style="flex:1"></span>
-      <button class="btn" id="prev" ${offset ? "" : "disabled"}>Previous</button>
-      <button class="btn" id="next" ${last < data.total ? "" : "disabled"}>Next</button>
-    </div>`;
-
-  slot.querySelectorAll("button.sort").forEach((b) => b.addEventListener("click", () => {
-    const key = b.dataset.sort;
-    ridesState.desc = ridesState.sort === key ? !ridesState.desc : key !== "name";
-    ridesState.sort = key;
-    ridesState.offset = 0;
-    loadRides();
-  }));
-  slot.querySelector("#prev")?.addEventListener("click", () => { ridesState.offset -= limit; loadRides(); });
-  slot.querySelector("#next")?.addEventListener("click", () => { ridesState.offset += limit; loadRides(); });
-  slot.querySelectorAll("button.link-strava").forEach((b) => b.addEventListener("click", async () => {
-    const link = prompt("Paste the Strava link of this ride (e.g. https://www.strava.com/activities/123456789):");
-    if (!link) return;
-    try {
-      await api(`/api/rides/${b.dataset.id}/strava`, {
-        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link }),
-      });
-      loadRides();
-    } catch (e) { alert(e.message); }
-  }));
-  slot.querySelectorAll("button.del").forEach((b) => b.addEventListener("click", async () => {
-    if (!confirm(`Delete “${b.dataset.name}”?\n\nIt will not come back from the watched folder or an archive import. ` +
-                 `Upload the file again if you want it back.`)) return;
-    await api(`/api/rides/${b.dataset.id}`, { method: "DELETE" });
-    loadRides();
-  }));
 }
 
 // ---------------------------------------------------------------- folder card
@@ -293,17 +182,9 @@ const pages = {
     return overviewPage(s);
   },
 
-  async periods() {
-    return `<h1>Year &amp; Month</h1><div class="card muted">Coming in a later phase.</div>`;
-  },
+  periods: periodsPage,
 
-  async activities() {
-    return `<h1>Rides</h1>${uploadZone()}
-      <div class="card">
-        <div class="row"><input type="search" id="ride-search" placeholder="Search rides by name" value="${esc(ridesState.q)}"></div>
-        <div id="rides-table" class="mt"><p class="muted">Loading…</p></div>
-      </div>`;
-  },
+  activities: ridesPage,
 
   async settings() {
     const s = await getStatus();
@@ -328,25 +209,7 @@ const pages = {
   },
 };
 
-pages.activities.after = () => {
-  const zone = document.getElementById("dropzone");
-  const input = document.getElementById("file-input");
-  document.getElementById("browse").addEventListener("click", () => input.click());
-  input.addEventListener("change", () => { uploadFiles([...input.files]); input.value = ""; });
-  zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("over"); });
-  zone.addEventListener("dragleave", () => zone.classList.remove("over"));
-  zone.addEventListener("drop", (e) => {
-    e.preventDefault();
-    zone.classList.remove("over");
-    uploadFiles([...e.dataTransfer.files]);
-  });
-  let t;
-  document.getElementById("ride-search").addEventListener("input", (e) => {
-    clearTimeout(t);
-    t = setTimeout(() => { ridesState.q = e.target.value; ridesState.offset = 0; loadRides(); }, 250);
-  });
-  return loadRides();
-};
+pages.activities.after = ridesAfter;
 
 pages.settings.after = async () => {
   const sf = document.getElementById("settings-form");
@@ -425,6 +288,7 @@ const ROUTES = { "": "overview", periods: "periods", activities: "activities", s
 const NAV_OF = { ride: "activities" };
 
 pages.overview.after = overviewAfter;
+pages.periods.after = periodsAfter;
 pages.ride = (_params, id) => ridePage(id);
 pages.ride.after = rideAfter;
 

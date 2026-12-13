@@ -172,3 +172,22 @@ input[type="date"] { padding: .3rem .5rem; border-radius: 8px; border: 1px solid
 table.records td:first-child { white-space: nowrap; color: var(--muted); }
 table.records td:last-child a { text-decoration: none; }
 table.records td.num { white-space: nowrap; }
+
+/* ---------------------------------------------------------------- year & month, rides filters */
+.picker { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; padding: .75rem 1rem; }
+.segmented a { color: var(--muted); text-decoration: none; font-size: .85rem; padding: .3rem .55rem;
+  border-right: 1px solid var(--border); white-space: nowrap; }
+.segmented a:last-child { border-right: none; }
+.segmented a.active { background: var(--accent); color: #fff; }
+.segmented.months { overflow-x: auto; max-width: 100%; }
+.delta { font-size: .75rem; font-weight: 600; margin-left: .25rem; color: var(--muted); }
+.delta.up { color: var(--ok); } .delta.down { color: var(--error); }
+.goal { margin: .75rem 0 1rem; }
+.goalbar { position: relative; height: .7rem; background: var(--bg); border-radius: 999px; margin-top: .35rem; overflow: visible; }
+.goalbar > div { height: 100%; border-radius: 999px; background: var(--accent); }
+.goalbar > div.warn { background: var(--warn); } .goalbar > div.error { background: var(--error); }
+.goalbar > i { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); opacity: .6; }
+.badge.muted { color: var(--muted); }
+.filters { gap: .6rem; }
+.filters input[type="search"] { min-width: 12rem; }
+table.rides td:nth-child(2) { min-width: 11rem; }

@@ -1,6 +1,6 @@
 // ECharts / Leaflet helpers: theming and clean-up between pages.
 
-import { css, durLabel } from "./util.js";
+import { clock, css, dur, durLabel, fmt } from "./util.js";
 
 const live = new Set();   // chart instances and maps of the current page
 
@@ -95,4 +95,22 @@ export function leafletMap(el, track, { interactive = true } = {}) {
     L.circleMarker(track[track.length - 1], { radius: 6, color: "#fff", weight: 2, fillColor: "#d64545", fillOpacity: 1 }).addTo(map);
   }
   return map;
+}
+
+/** Horizontal bars: time per zone. zones = [{name, seconds, sub?}] */
+export function zonesChart(id, zones, th = theme()) {
+  const total = zones.reduce((a, z) => a + z.seconds, 0) || 1;
+  chart(id, {
+    grid: { left: 150, right: 70, top: 4, bottom: 4 },
+    tooltip: tooltip({ trigger: "item", formatter: (p) => `${zones[p.dataIndex].name}<br>${zones[p.dataIndex].sub ? zones[p.dataIndex].sub + "<br>" : ""}
+      <strong>${zones[p.dataIndex].seconds >= 36000 ? dur(zones[p.dataIndex].seconds) : clock(zones[p.dataIndex].seconds)}</strong> (${fmt(100 * zones[p.dataIndex].seconds / total)} %)` }),
+    xAxis: { type: "value", show: false, max: Math.max(...zones.map((z) => z.seconds)) * 1.05 },
+    yAxis: axis({ type: "category", inverse: true, data: zones.map((z) => z.name), splitLine: { show: false },
+                  axisLine: { show: false }, axisLabel: { color: th.text } }),
+    series: [{
+      type: "bar", barWidth: "65%",
+      data: zones.map((z, i) => ({ value: z.seconds, itemStyle: { color: th.zones[Math.min(i, 6)], borderRadius: [0, 4, 4, 0] } })),
+      label: { show: true, position: "right", color: th.muted, formatter: (p) => `${dur(p.value)} · ${fmt(100 * p.value / total)}%` },
+    }],
+  });
 }
