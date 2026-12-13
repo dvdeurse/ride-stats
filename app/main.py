@@ -20,7 +20,7 @@ from app.metrics import jobs
 from app.metrics.compute import after_change
 from app.metrics.load import rebuild_daily_load
 from app.metrics.records import power_curve, records
-from app.api import ride_detail
+from app.api import overview, ride_detail
 
 STATIC_DIR = PROJECT_ROOT / "static"
 log = logging.getLogger("rides")
@@ -310,8 +310,26 @@ async def load(request: Request, days: int = Query(365, ge=1, le=20000)):
 @app.get("/api/records")
 async def get_records(request: Request, since: str | None = None, until: str | None = None,
                       category: str | None = None):
-    conn = request.app.state.db
-    return {"records": records(conn, since, until, category), "power_curve": power_curve(conn, since, until, category)}
+    return await asyncio.to_thread(_with_conn, request, records, since, until, category)
+
+
+@app.get("/api/power-curve")
+async def get_power_curve(request: Request, since: str | None = None, until: str | None = None,
+                          category: str | None = None, per_kg: bool = False):
+    return {"curve": await asyncio.to_thread(_with_conn, request, power_curve, since, until, category, per_kg)}
+
+
+@app.get("/api/overview")
+async def get_overview(request: Request):
+    def build(conn):
+        return {
+            "totals": overview.totals(conn),
+            "bikes": overview.per_bike(conn),
+            "weekly": overview.weekly(conn, 12),
+            "load": overview.load_summary(conn),
+            "log": overview.training_log(conn, 26),
+        }
+    return await asyncio.to_thread(_with_conn, request, build)
 
 
 # ---------------------------------------------------------------- watched folder

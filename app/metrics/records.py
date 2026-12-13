@@ -50,14 +50,36 @@ def records(conn: sqlite3.Connection, since: str | None = None, until: str | Non
 
 
 def power_curve(conn: sqlite3.Connection, since: str | None = None, until: str | None = None,
-                category: str | None = None) -> list[dict]:
-    """Best power per duration over the selection, with the ride it came from."""
+                category: str | None = None, per_kg: bool = False) -> list[dict]:
+    """Best power per duration over the selection, with the ride it came from.
+
+    per_kg: best W/kg instead, each ride divided by the weight that applied on its date.
+    """
     where, args = _filters(since, until, category)
-    rows = conn.execute(
-        f"""SELECT pc.duration_s, pc.watts, a.id, a.name, a.start_date_local
-            FROM power_curve pc JOIN activities a ON a.id = pc.activity_id
-            WHERE {where} AND pc.watts = (
-                SELECT MAX(pc2.watts) FROM power_curve pc2 JOIN activities a2 ON a2.id = pc2.activity_id
-                WHERE pc2.duration_s = pc.duration_s AND {where.replace('a.', 'a2.')})
-            GROUP BY pc.duration_s ORDER BY pc.duration_s""", args + args).fetchall()
-    return [dict(r) for r in rows]
+    if not per_kg:
+        rows = conn.execute(
+            f"""SELECT duration_s, watts, id, name, start_date_local FROM (
+                    SELECT pc.duration_s, pc.watts, a.id, a.name, a.start_date_local,
+                           ROW_NUMBER() OVER (PARTITION BY pc.duration_s ORDER BY pc.watts DESC, a.start_ts) AS rn
+                    FROM power_curve pc JOIN activities a ON a.id = pc.activity_id WHERE {where})
+                WHERE rn = 1 ORDER BY duration_s""", args).fetchall()
+        return [dict(r) for r in rows]
+
+    from app.metrics.athlete import SettingsResolver
+    resolver = SettingsResolver(conn)
+    best: dict[int, dict] = {}
+    weights: dict[str, float | None] = {}
+    for r in conn.execute(
+            f"""SELECT pc.duration_s, pc.watts, a.id, a.name, a.start_date_local
+                FROM power_curve pc JOIN activities a ON a.id = pc.activity_id WHERE {where}""", args):
+        day = r["start_date_local"][:10]
+        if day not in weights:
+            weights[day] = resolver.at(day).weight
+        w = weights[day]
+        if not w:
+            continue
+        wkg = r["watts"] / w
+        cur = best.get(r["duration_s"])
+        if cur is None or wkg > cur["wkg"]:
+            best[r["duration_s"]] = {**dict(r), "wkg": wkg, "weight": w}
+    return [best[d] for d in sorted(best)]

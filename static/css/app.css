@@ -158,3 +158,17 @@ h2.inline { display: inline; }
 .empty { color: var(--muted); padding: 1.5rem 0; text-align: center; margin: 0; }
 .loading { padding: 2rem 0; }
 .leaflet-container { font: inherit; background: var(--bg); }
+
+/* ---------------------------------------------------------------- overview */
+.segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.segmented button { background: none; border: none; border-right: 1px solid var(--border); color: var(--muted);
+  font: inherit; font-size: .85rem; padding: .3rem .65rem; cursor: pointer; }
+.segmented button:last-child { border-right: none; }
+.segmented button.active { background: var(--accent); color: #fff; }
+.row.tight { gap: .5rem; }
+.mt-s { margin-top: .5rem; }
+input[type="date"] { padding: .3rem .5rem; border-radius: 8px; border: 1px solid var(--border); background: var(--bg);
+  color: var(--text); font: inherit; font-size: .85rem; }
+table.records td:first-child { white-space: nowrap; color: var(--muted); }
+table.records td:last-child a { text-decoration: none; }
+table.records td.num { white-space: nowrap; }

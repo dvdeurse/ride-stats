@@ -310,7 +310,9 @@ curve werken op de tijdreeks met nullen voor stilstand (zoals gangbaar).
 4. **Activity detail**-pagina ✅: kaart, gekoppelde grafieken (slepen = selecteren → statistieken van
    dat stuk + markering op de kaart), zones, power curve tegenover beste ooit/90 dagen, best efforts
    met badges, laps en km-splits (klikbaar). Klimmen en matched rides volgen in fase 8.
-5. **Overview**-pagina
+5. **Overview**-pagina ✅: vandaag (fitness/fatigue/form/ramp), fitness & freshness met periodekeuze,
+   wekelijkse belasting, training log (kalender), power curve (periode, W of W/kg, klik → rit),
+   totalen per categorie, records, km per fiets. Schattingen volgen in fase 7, heatmap in fase 8.
 6. **Year & Month**-pagina + goals
 7. **Schattingen** (FTP/CP/W', max HR, LTHR) + settings met historiek + herberekening
 8. **Matched rides**, klimdetectie, heatmap

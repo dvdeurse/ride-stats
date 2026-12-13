@@ -79,3 +79,28 @@ def test_ride_detail_api(client):
     rng = c.get(f"/api/rides/{ids['Morning Ride']}/range?start=60&end=359").json()
     assert rng["elapsed_s"] == 300 and rng["np"] > 0
     assert c.get("/api/rides/999999").status_code == 404
+
+
+def test_overview_api(client):
+    c, settings = client
+    d = c.get("/api/overview").json()
+    assert d["totals"]["total"]["rides"] == 6
+    cats = {r["category"]: r["rides"] for r in d["totals"]["by_category"]}
+    assert cats["indoor"] == 1 and cats["gravel"] == 1
+    assert d["bikes"][0]["id"] == "Canyon Ultimate" and len(d["weekly"]) == 12 and d["load"]["ctl"] >= 0
+    curve = c.get("/api/power-curve").json()["curve"]
+    assert curve[0]["duration_s"] == 1 and curve[0]["watts"] == pytest.approx(250)
+    wkg = c.get("/api/power-curve?per_kg=true").json()["curve"]
+    assert wkg[0]["wkg"] == pytest.approx(250 / 72.5)              # profile weight
+    since = c.get("/api/power-curve?since=2026-01-01").json()["curve"]
+    assert all(r["start_date_local"] >= "2026" for r in since)
+    rec = c.get("/api/records").json()
+    assert rec["longest_distance_m"]["name"] == "Manual ride"
+
+
+def test_weekly_and_log_dates():
+    from datetime import date
+
+    from app.api.overview import week_start
+    assert week_start(date(2026, 12, 13)) == date(2026, 12, 7)     # Sunday → Monday before
+    assert week_start(date(2026, 12, 7)) == date(2026, 12, 7)

@@ -3,6 +3,7 @@
 const view = document.getElementById("view");
 
 import { dispose } from "./charts.js";
+import { overviewAfter, overviewPage } from "./overview.js";
 import { ridePage, rideAfter } from "./ride.js";
 import { api, CAT_LABEL, categoryChips as chips, date, dur, esc, fmt, km, SOURCE_LABEL, tip, TSS_SOURCE } from "./util.js";
 
@@ -289,18 +290,7 @@ const pages = {
   async overview() {
     const s = await getStatus();
     if (!s.rides) return `<h1>Overview</h1>${addRidesPrompt(s)}`;
-    const { days } = await api("/api/load?days=1");
-    const today = days[0];
-    const form = today ? today.ctl - today.atl : null;
-    const loadCard = today ? `<div class="card"><h2>Today</h2><div class="stats">
-        <div><strong>${Math.round(today.ctl)}</strong><span>${tip("Fitness (CTL)", "42-day average of daily TSS")}</span></div>
-        <div><strong>${Math.round(today.atl)}</strong><span>${tip("Fatigue (ATL)", "7-day average of daily TSS")}</span></div>
-        <div><strong>${form > 0 ? "+" : ""}${Math.round(form)}</strong><span>${tip("Form (TSB)", "Fitness minus fatigue: positive = fresh")}</span></div>
-      </div>${s.has_ftp ? "" : `<p class="notice warn">No FTP set yet: load is estimated from ride duration.
-        <a href="#/settings">Set your FTP</a> for real numbers.</p>`}</div>` : "";
-    return `<h1>Overview</h1>${loadCard}
-      <div class="card"><p><strong>${fmt(s.rides)}</strong> rides.</p>${categoryChips(s)}
-      <p class="muted">Charts, power curve and totals arrive in the next phases.</p></div>`;
+    return overviewPage(s);
   },
 
   async periods() {
@@ -434,6 +424,7 @@ pages.settings.after = async () => {
 const ROUTES = { "": "overview", periods: "periods", activities: "activities", settings: "settings", ride: "ride" };
 const NAV_OF = { ride: "activities" };
 
+pages.overview.after = overviewAfter;
 pages.ride = (_params, id) => ridePage(id);
 pages.ride.after = rideAfter;
 
