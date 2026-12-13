@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ride Stats</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script>
+    // Apply the saved theme before first paint to avoid a flash.
+    const t = localStorage.getItem("theme");
+    if (t) document.documentElement.dataset.theme = t;
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/">🚴 Ride Stats</a>
+    <nav>
+      <a href="#/" data-route="overview">Overview</a>
+      <a href="#/periods" data-route="periods">Year &amp; Month</a>
+      <a href="#/activities" data-route="activities">Rides</a>
+      <a href="#/settings" data-route="settings">Settings</a>
+    </nav>
+    <button id="theme-toggle" class="icon-btn" title="Toggle light / dark theme" aria-label="Toggle theme">◐</button>
+  </header>
+
+  <main id="view" aria-live="polite"></main>
+
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>
