@@ -18,7 +18,7 @@ from app.cycling import BIKE_KINDS, CATEGORIES
 from app.importer import folder, ingest, runner
 from app.metrics import jobs
 from app.metrics.compute import after_change
-from app.metrics import estimates
+from app.metrics import climbs, estimates, routes
 from app.metrics.compute import refresh_aggregates
 from app.metrics.records import power_curve, records
 from app.api import overview, periods, ride_detail
@@ -52,6 +52,8 @@ async def lifespan(app: FastAPI):
     conn = db.connect(settings.database_path)
     db.migrate(conn)
     runner.mark_interrupted(conn)
+    if conn.execute("SELECT 1 FROM activities WHERE metrics_computed_at IS NULL LIMIT 1").fetchone():
+        jobs.start_recompute(settings.database_path, only_missing=True)  # e.g. after a migration
     settings.watch_dir.mkdir(parents=True, exist_ok=True)
     app.state.settings = settings
     app.state.db = conn
@@ -242,6 +244,27 @@ async def get_ride_range(request: Request, ride_id: int, start: int = Query(...,
     if data is None:
         return JSONResponse({"error": "Ride not found"}, status_code=404)
     return data
+
+
+@app.get("/api/rides/{ride_id}/matches")
+async def get_matches(request: Request, ride_id: int):
+    return {"rides": await asyncio.to_thread(_with_conn, request, routes.matched_rides, ride_id)}
+
+
+@app.get("/api/climbs/{climb_id}/passes")
+async def get_climb_passes(request: Request, climb_id: int):
+    def work(conn):
+        c = conn.execute("SELECT * FROM climbs WHERE id = ?", (climb_id,)).fetchone()
+        return None if c is None else {"climb": dict(c), "passes": climbs.passes(conn, c)}
+    data = await asyncio.to_thread(_with_conn, request, work)
+    if data is None:
+        return JSONResponse({"error": "Climb not found"}, status_code=404)
+    return data
+
+
+@app.get("/api/heatmap")
+async def get_heatmap(request: Request, category: str | None = None, since: str | None = None):
+    return {"tracks": await asyncio.to_thread(_with_conn, request, routes.heatmap, category, since)}
 
 
 def _with_conn(request: Request, fn, *args):

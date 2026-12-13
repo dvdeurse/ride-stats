@@ -197,3 +197,14 @@ table.rides td:nth-child(2) { min-width: 11rem; }
   border: 1px solid var(--accent); border-radius: 8px; padding: .6rem .8rem; margin-top: .75rem; }
 .small-btn { font-size: .85rem; padding: .3rem .7rem; }
 .stats span .badge { margin-left: .25rem; font-size: .65rem; }
+
+/* ---------------------------------------------------------------- climbs, routes, heatmap */
+tr.this-ride td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+tr.passes-row > td { padding: .25rem 0 .75rem 1.5rem; background: var(--bg); }
+table.passes { font-size: .85rem; }
+.map.heat { height: 460px; }
+:root[data-theme="dark"] .map.heat .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.8) contrast(.9); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .map.heat .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.8) contrast(.9); }
+}
+table.laps td, table.laps th { white-space: nowrap; }

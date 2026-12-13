@@ -264,6 +264,38 @@ MIGRATIONS: list[str] = [
     ALTER TABLE activity_metrics ADD COLUMN ftp_used REAL;
     ALTER TABLE activity_metrics ADD COLUMN lthr_used REAL;
     """,
+    # 6 — climbs and simplified routes (heatmap, matched rides); recompute every ride once to fill them
+    """
+    CREATE TABLE climbs (
+        id              INTEGER PRIMARY KEY,
+        activity_id     INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+        seq             INTEGER NOT NULL,
+        start_s         INTEGER NOT NULL,                     -- seconds from the ride's start
+        end_s           INTEGER NOT NULL,
+        start_dist_m    REAL,
+        length_m        REAL NOT NULL,
+        gain_m          REAL NOT NULL,
+        avg_grade       REAL,
+        max_grade       REAL,                                 -- steepest 100 m
+        duration_s      REAL,
+        vam             REAL,
+        top_alt_m       REAL,
+        avg_watts       REAL,
+        avg_hr          REAL,
+        wkg             REAL,
+        start_lat       REAL, start_lng REAL, end_lat REAL, end_lng REAL
+    );
+    CREATE INDEX idx_climbs_activity ON climbs(activity_id);
+    CREATE INDEX idx_climbs_start ON climbs(start_lat, start_lng);
+
+    CREATE TABLE tracks (
+        activity_id     INTEGER PRIMARY KEY REFERENCES activities(id) ON DELETE CASCADE,
+        polyline        TEXT NOT NULL                         -- encoded, a point every ~100 m
+    );
+    CREATE INDEX idx_activities_start_end ON activities(start_lat, end_lat);
+
+    UPDATE activities SET metrics_computed_at = NULL;
+    """,
 ]
 
 

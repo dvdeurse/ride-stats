@@ -254,6 +254,16 @@ def detail(conn: sqlite3.Connection, ride_id: int) -> dict | None:
         }
         out["best_efforts"] = best_efforts(conn, ride, curve)
 
+    # climbs, each with the number of passes and this pass's rank (fastest = 1)
+    from app.metrics.climbs import passes
+    out["climbs"] = []
+    for c in conn.execute("SELECT * FROM climbs WHERE activity_id = ? ORDER BY seq", (ride_id,)):
+        ps = passes(conn, c)
+        rank = next((i + 1 for i, p in enumerate(ps) if p["id"] == c["id"]), None)
+        best = ps[0] if ps else None
+        out["climbs"].append({**dict(c), "passes": len(ps), "rank": rank,
+                              "best": {k: best[k] for k in ("activity_id", "duration_s", "start_date_local")} if best else None})
+
     streams = load_streams(conn, ride_id)
     if "time" in streams and len(streams["time"]) > 1:
         r = Ride1HzFull(streams)

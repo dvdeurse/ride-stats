@@ -321,7 +321,11 @@ curve werken op de tijdreeks met nullen voor stilstand (zoals gangbaar).
    historiek (venster 90 dagen, max HR 2 jaar), betrouwbaarheid met uitleg, basis met links naar de ritten,
    voorstel om met één klik bij te werken, en "Fill in past values from estimates" voor de periode vóór
    je eerste eigen waarde. Max HR = tweede hoogste ritmaximum (één uitschieter telt niet).
-8. **Matched rides**, klimdetectie, heatmap
+8. **Matched rides**, klimdetectie, heatmap ✅: klimmen ≥ 300 m, ≥ 20 m stijging, ≥ 3 % gemiddeld
+   (raster van 10 m, afgevlakte hoogte, einde bij 10 m daling of 800 m vlak), met rangschikking over alle
+   passages (begin en top binnen 150 m, lengte ±15 %); zelfde route = start/einde binnen 200 m, afstand ±5 %,
+   gemiddeld < 150 m tussen de routes (ook Zwift-routes, binnen de virtuele wereld); heatmap van alle
+   buitenritten (vereenvoudigde route per 100 m, opent op de thuisregio).
 9. Afwerking: design, thema's, responsive, lege toestanden, README met installatie-instructies
 
 ---

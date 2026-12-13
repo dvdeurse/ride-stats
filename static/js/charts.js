@@ -93,6 +93,8 @@ export function leafletMap(el, track, { interactive = true } = {}) {
     map.fitBounds(line.getBounds(), { padding: [16, 16] });
     L.circleMarker(track[0], { radius: 6, color: "#fff", weight: 2, fillColor: "#1f9d55", fillOpacity: 1 }).addTo(map);
     L.circleMarker(track[track.length - 1], { radius: 6, color: "#fff", weight: 2, fillColor: "#d64545", fillOpacity: 1 }).addTo(map);
+  } else {
+    map.setView([20, 0], 2);
   }
   return map;
 }
@@ -113,4 +115,30 @@ export function zonesChart(id, zones, th = theme()) {
       label: { show: true, position: "right", color: th.muted, formatter: (p) => `${dur(p.value)} · ${fmt(100 * p.value / total)}%` },
     }],
   });
+}
+
+/** Decode a Google encoded polyline into [[lat, lng], …]. */
+export function decodePolyline(str) {
+  const out = [];
+  let i = 0, lat = 0, lng = 0;
+  while (i < str.length) {
+    for (let k = 0; k < 2; k++) {
+      let shift = 0, result = 0, b;
+      do { b = str.charCodeAt(i++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+      const d = result & 1 ? ~(result >> 1) : result >> 1;
+      if (k === 0) lat += d; else lng += d;
+    }
+    out.push([lat / 1e5, lng / 1e5]);
+  }
+  return out;
+}
+
+/** All outdoor rides as faint lines: busy roads glow. */
+export function heatmapLayer(map, tracks, color) {
+  const renderer = L.canvas({ padding: 0.5 });
+  const group = L.featureGroup();
+  for (const enc of tracks) {
+    L.polyline(decodePolyline(enc), { renderer, color, weight: 2, opacity: 0.35, interactive: false }).addTo(group);
+  }
+  return group.addTo(map);
 }

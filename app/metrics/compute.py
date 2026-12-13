@@ -18,7 +18,9 @@ from app.importer.streams import load_streams
 from app.metrics import heartrate as hrm
 from app.metrics import power as pw
 from app.metrics.athlete import AthleteValues, SettingsResolver
+from app.metrics.climbs import ride_climbs, store_climbs
 from app.metrics.load import rebuild_daily_load
+from app.metrics.routes import store_track, track_polyline
 from app.metrics.series import resample
 
 ESTIMATED_IF = 0.70
@@ -113,9 +115,13 @@ def compute_activity(conn: sqlite3.Connection, activity_id: int, resolver: Setti
     if row is None:
         return None
     resolver = resolver or SettingsResolver(conn)
-    m = ride_metrics(load_streams(conn, activity_id, ("time", "watts", "heartrate", "cadence", "velocity")),
-                     resolver.at(row["start_date_local"][:10]), row["moving_time_s"])
-    store_metrics(conn, activity_id, m)
+    athlete = resolver.at(row["start_date_local"][:10])
+    streams = load_streams(conn, activity_id)
+    m = ride_metrics(streams, athlete, row["moving_time_s"])
+    with conn:
+        store_metrics(conn, activity_id, m)
+        store_climbs(conn, activity_id, ride_climbs(streams, athlete.weight))
+        store_track(conn, activity_id, track_polyline(streams.get("latlng")))
     return m
 
 

@@ -1,10 +1,10 @@
 // Overview page: #/
 
-import { axis, chart, durationAxis, theme, tooltip } from "./charts.js";
+import { axis, chart, durationAxis, heatmapLayer, leafletMap, theme, tooltip } from "./charts.js";
 import { api, catChip, date, dur, durLabel, empty, esc, fmt, km, stat, t } from "./util.js";
 
 const LOAD_RANGES = { "90d": 90, "6m": 183, "1y": 365, "2y": 730, all: 20000 };
-const state = { loadRange: "1y", pcRange: "all", perKg: false, since: "", until: "" };
+const state = { loadRange: "1y", pcRange: "all", perKg: false, since: "", until: "", heatCat: "", heatPeriod: "all" };
 let data = null;
 
 export async function overviewPage(status, extraCards = "") {
@@ -52,6 +52,13 @@ export async function overviewPage(status, extraCards = "") {
           ${stat(fmt(tot.work_kj), t("KJ", "kJ"))}</div>
         ${categoryTable(d.totals.by_category)}</div>
       <div class="card"><h2>Records</h2><div id="records">${empty("Loading…")}</div></div>
+    </div>
+    <div class="card">
+      <div class="row spread"><h2>Heatmap <span class="muted small">all outdoor rides</span></h2>
+        <div class="row tight">${segmented("heat-cat", { "": "All", road: "Road", gravel: "Gravel", mtb: "MTB" }, state.heatCat)}
+          ${segmented("heat-period", { all: "All time", year: "This year", "12m": "12 months" }, state.heatPeriod)}</div></div>
+      <div id="heatmap" class="map heat"></div>
+      <p class="muted small" id="heat-note"></p>
     </div>
     ${d.bikes.length ? `<div class="card"><h2>Kilometres per bike</h2><div id="bike-chart" class="chart" style="height:${40 + d.bikes.length * 34}px"></div></div>` : ""}`;
 }
@@ -101,7 +108,9 @@ export async function overviewAfter() {
   weeklyChart(d.weekly, th);
   logChart(d.log, th);
   if (d.bikes.length) bikeChart(d.bikes, th);
-  await Promise.all([loadChart(th), pcChart(th), recordsCard()]);
+  bindSegmented("heat-cat", (v) => { state.heatCat = v; heatmap(th); });
+  bindSegmented("heat-period", (v) => { state.heatPeriod = v; heatmap(th); });
+  await Promise.all([loadChart(th), pcChart(th), recordsCard(), heatmap(th)]);
 }
 
 export function bindSegmented(id, onChange) {
@@ -268,4 +277,33 @@ function bikeChart(bikes, th) {
                itemStyle: { color: th.accent, borderRadius: [0, 4, 4, 0] },
                label: { show: true, position: "right", color: th.muted, formatter: (p) => `${fmt(p.value)} km` } }],
   });
+}
+
+let heat = null;
+async function heatmap(th) {
+  const params = new URLSearchParams();
+  if (state.heatCat) params.set("category", state.heatCat);
+  const now = new Date();
+  if (state.heatPeriod === "year") params.set("since", `${now.getFullYear()}-01-01`);
+  if (state.heatPeriod === "12m") params.set("since", new Date(now - 365 * 864e5).toISOString().slice(0, 10));
+  const { tracks } = await api(`/api/heatmap?${params}`);
+  const el = document.getElementById("heatmap");
+  if (!el) return;
+  if (!heat?.map || !el.contains(heat.map.getContainer())) {
+    const map = leafletMap(el, null);
+    if (!map) return;
+    heat = { map, layer: null };
+  }
+  heat.layer?.remove();
+  document.getElementById("heat-note").textContent = tracks.length ? `${tracks.length} rides` : "No outdoor rides with GPS here.";
+  if (!tracks.length) return;
+  heat.layer = heatmapLayer(heat.map, tracks, th.hr);
+  // Zoom to home: the rides that start near the median start point (holidays far away stay reachable by zooming out).
+  const lines = heat.layer.getLayers();
+  const starts = lines.map((l) => l.getLatLngs()[0]).filter(Boolean);
+  const med = (xs) => xs.sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+  const home = L.latLng(med(starts.map((p) => p.lat)), med(starts.map((p) => p.lng)));
+  const near = lines.filter((l) => l.getLatLngs()[0]?.distanceTo(home) < 60000);
+  const bounds = L.featureGroup(near.length ? near : lines).getBounds();
+  heat.map.fitBounds(bounds, { padding: [10, 10] });
 }

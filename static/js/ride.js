@@ -1,7 +1,7 @@
 // Ride detail page: #/ride/<id>
 
 import { axis, chart, durationAxis, leafletMap, theme, tooltip, zonesChart } from "./charts.js";
-import { api, catChip, clock, dur, durLabel, empty, esc, fmt, km, longDate, stat, t, TSS_SOURCE } from "./util.js";
+import { api, catChip, clock, date, dur, durLabel, empty, esc, fmt, km, longDate, stat, t, TSS_SOURCE } from "./util.js";
 
 const STREAMS = [
   { key: "altitude", label: "Elevation", unit: "m", color: "altitude", area: true },
@@ -54,6 +54,8 @@ export async function ridePage(id) {
       <div class="card"><h2>Power curve</h2><div id="pcurve" class="chart" style="height:280px"></div></div>
       <div class="card"><h2>Best efforts</h2>${effortsTable(d.best_efforts)}</div>
     </div>` : ""}
+    ${climbsCard(d.climbs)}
+    <div id="matches-slot"></div>
     ${lapsCard(r.laps)}
     ${splitsCard(d.splits)}`;
 }
@@ -101,6 +103,77 @@ function effortsTable(efforts) {
   }</tbody></table>`;
 }
 
+const pct = (g) => (g == null ? "–" : `${fmt(g * 100, 1)} %`);
+const ordinal = (n) => { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+
+function climbsCard(climbs) {
+  if (!climbs?.length) return "";
+  const rows = climbs.map((c) => `<tr class="clickable" data-start="${c.start_s}" data-len="${c.end_s - c.start_s}">
+      <td>${c.seq}</td><td class="num">${km(c.start_dist_m)}</td><td class="num">${km(c.length_m, 2)}</td>
+      <td class="num">${fmt(c.gain_m)}</td><td class="num">${pct(c.avg_grade)}</td><td class="num hide-sm">${pct(c.max_grade)}</td>
+      <td class="num"><strong>${clock(c.duration_s)}</strong></td><td class="num hide-sm">${fmt(c.vam)}</td>
+      <td class="num">${c.avg_watts == null ? "–" : fmt(c.avg_watts)}</td><td class="num hide-sm">${c.wkg == null ? "–" : fmt(c.wkg, 2)}</td>
+      <td class="num hide-sm">${c.avg_hr == null ? "–" : fmt(c.avg_hr)}</td>
+      <td class="nowrap">${c.passes > 1
+        ? `<button class="linklike show-passes" data-id="${c.id}">${c.rank === 1 ? "🏆 fastest" : `${ordinal(c.rank)}`} of ${c.passes}</button>`
+        : `<span class="muted small">first time</span>`}</td></tr>
+      <tr class="passes-row" id="passes-${c.id}" hidden><td colspan="12"></td></tr>`).join("");
+  return `<div class="card"><h2>Climbs</h2>
+    <p class="muted small">Detected automatically (at least 300 m, 20 m up and 3 % on average). Click a climb to zoom in;
+      “of N” compares with your other passes over the same climb.</p>
+    <div class="table-wrap"><table class="rides compact laps"><thead><tr><th>#</th><th class="num">At km</th><th class="num">km</th>
+      <th class="num">Gain m</th><th class="num">Avg</th><th class="num hide-sm">Max</th><th class="num">Time</th>
+      <th class="num hide-sm">${t("VAM")}</th><th class="num">W</th><th class="num hide-sm">W/kg</th><th class="num hide-sm">HR</th><th>Passes</th></tr></thead>
+      <tbody>${rows}</tbody></table></div></div>`;
+}
+
+async function showPasses(btn) {
+  const row = document.getElementById(`passes-${btn.dataset.id}`);
+  if (!row.hidden) { row.hidden = true; return; }
+  const { passes } = await api(`/api/climbs/${btn.dataset.id}/passes`);
+  const best = passes[0].duration_s;
+  row.firstElementChild.innerHTML = `<table class="rides compact passes"><thead><tr><th>#</th><th>Date</th><th>Ride</th>
+    <th class="num">Time</th><th class="num">+/-</th><th class="num">W</th><th class="num">HR</th></tr></thead><tbody>${
+    passes.map((p, i) => `<tr class="${p.activity_id === current.id ? "this-ride" : ""}"><td>${i + 1}</td><td class="nowrap">${date(p.start_date_local)}</td>
+      <td><a href="#/ride/${p.activity_id}">${esc(p.name)}</a></td><td class="num"><strong>${clock(p.duration_s)}</strong></td>
+      <td class="num muted">${i ? `+${clock(p.duration_s - best)}` : ""}</td>
+      <td class="num">${p.avg_watts == null ? "–" : fmt(p.avg_watts)}</td><td class="num">${p.avg_hr == null ? "–" : fmt(p.avg_hr)}</td></tr>`).join("")
+  }</tbody></table>`;
+  row.hidden = false;
+}
+
+async function loadMatches(th) {
+  const slot = document.getElementById("matches-slot");
+  const { rides } = await api(`/api/rides/${current.id}/matches`);
+  if (!rides.length || !document.getElementById("matches-slot")) return;
+  slot.innerHTML = `<div class="card"><h2>Same route <span class="muted small">${rides.length} times</span></h2>
+    <p class="muted small">Rides with the same start, finish, distance (±5 %) and course.</p>
+    <div id="matches-chart" class="chart" style="height:220px"></div>
+    <div class="table-wrap"><table class="rides compact"><thead><tr><th>Date</th><th>Ride</th><th class="num">Time</th>
+      <th class="num">km/h</th><th class="num">NP</th><th class="num">Avg HR</th></tr></thead><tbody>${
+      [...rides].reverse().map((r) => `<tr class="${r.this ? "this-ride" : ""}"><td class="nowrap">${date(r.start_date_local)}</td>
+        <td>${r.this ? `<strong>${esc(r.name)}</strong> <span class="muted small">(this ride)</span>` : `<a href="#/ride/${r.id}">${esc(r.name)}</a>`}</td>
+        <td class="num">${dur(r.moving_time_s)}</td><td class="num">${fmt(r.avg_speed_kmh, 1)}</td>
+        <td class="num">${r.np == null ? "–" : fmt(r.np)}</td><td class="num">${r.avg_hr == null ? "–" : fmt(r.avg_hr)}</td></tr>`).join("")
+    }</tbody></table></div></div>`;
+  const x = rides.map((r) => r.start_date_local.slice(0, 10));
+  const hasNp = rides.some((r) => r.np != null);
+  const c = chart("matches-chart", {
+    grid: { left: 44, right: 44, top: 30, bottom: 26 },
+    legend: { top: 0, textStyle: { color: th.muted } },
+    tooltip: tooltip({ trigger: "axis" }),
+    xAxis: axis({ type: "category", data: x, axisLabel: { color: th.muted, formatter: (v) => date(v) } }),
+    yAxis: [axis({ type: "value", name: "km/h", scale: true }), axis({ type: "value", name: "W / bpm", scale: true, splitLine: { show: false } })],
+    series: [
+      { name: "km/h", type: "line", data: rides.map((r) => r.avg_speed_kmh && +r.avg_speed_kmh.toFixed(1)), symbolSize: (v, p) => (rides[p.dataIndex].this ? 12 : 6),
+        lineStyle: { color: th.speed }, itemStyle: { color: th.speed } },
+      ...(hasNp ? [{ name: "NP", type: "line", yAxisIndex: 1, data: rides.map((r) => r.np && Math.round(r.np)), symbolSize: 5, lineStyle: { color: th.watts, opacity: 0.7 }, itemStyle: { color: th.watts } }] : []),
+      { name: "Avg HR", type: "line", yAxisIndex: 1, data: rides.map((r) => r.avg_hr && Math.round(r.avg_hr)), symbolSize: 5, lineStyle: { color: th.hr, opacity: 0.7 }, itemStyle: { color: th.hr } },
+    ],
+  });
+  c?.on("click", (p) => { if (!rides[p.dataIndex].this) location.hash = `#/ride/${rides[p.dataIndex].id}`; });
+}
+
 function lapsCard(laps) {
   if (!laps || laps.length < 2) return "";
   const rows = laps.map((l, i) => `<tr class="clickable" data-start="${l.start_offset_s ?? ""}" data-len="${l.elapsed_s ?? ""}">
@@ -139,7 +212,10 @@ export function rideAfter() {
   if (d.power_zones) zonesChart("pz", d.power_zones.map((z) => ({ ...z, sub: `from ${z.from_w} W` })), th);
   if (d.hr_zones) zonesChart("hz", d.hr_zones.map((z) => ({ ...z, sub: `from ${z.from_bpm} bpm` })), th);
   if (d.power_curve) powerCurveChart(d.power_curve, th);
-  document.querySelectorAll("tr.clickable").forEach((tr) => tr.addEventListener("click", () => {
+  document.querySelectorAll("button.show-passes").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); showPasses(b); }));
+  loadMatches(th);
+  document.querySelectorAll("tr.clickable").forEach((tr) => tr.addEventListener("click", (ev) => {
+    if (ev.target.closest("a, button")) return;
     if (tr.dataset.start === "" || !current.chart) return;
     const s = +tr.dataset.start, e = s + (+tr.dataset.len || 0);
     zoomTo(s, e);
@@ -185,6 +261,9 @@ function streamsChart(series, th) {
       name: s.label, type: "line", xAxisIndex: i, yAxisIndex: i, showSymbol: false, sampling: "lttb",
       lineStyle: { width: 1.2, color: th[s.color] }, itemStyle: { color: th[s.color] },
       areaStyle: s.area ? { color: th[s.color], opacity: 0.25 } : undefined,
+      markArea: s.key === "altitude" && current.data.climbs?.length ? {
+        silent: true, itemStyle: { color: th.hr, opacity: 0.12 },
+        data: current.data.climbs.map((c) => [{ xAxis: c.start_s }, { xAxis: c.end_s }]) } : undefined,
       data: xs.map((x, j) => [x, series[s.key][j]]),
       connectNulls: s.key === "altitude",
     })),
