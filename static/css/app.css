@@ -208,3 +208,21 @@ table.passes { font-size: .85rem; }
   :root:not([data-theme="light"]) .map.heat .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.8) contrast(.9); }
 }
 table.laps td, table.laps th { white-space: nowrap; }
+
+/* ---------------------------------------------------------------- small screens */
+@media (max-width: 640px) {
+  .topbar { gap: .5rem 1rem; padding: .6rem .9rem; }
+  .topbar nav { order: 3; flex-basis: 100%; gap: 1.1rem; }
+  #theme-toggle { margin-left: auto; }
+  main { padding: 1rem .75rem; }
+  .card { padding: 1rem; }
+  h1 { font-size: 1.3rem; }
+  .stats.big { grid-template-columns: repeat(2, 1fr); }
+  .stats strong { font-size: 1.2rem; }
+  .map { height: 300px; }
+  .map.heat { height: 380px; }
+  .row.spread { align-items: flex-start; }
+  .grid-2 { display: block; }
+  .suggestion .btn { width: 100%; }
+}
+.btn.active { border-color: var(--accent); color: var(--accent); }

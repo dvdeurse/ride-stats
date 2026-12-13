@@ -14,9 +14,18 @@ const STREAMS = [
 const BADGE = { best: ["Best ever", "ok"], pr: ["PR at the time", "ok"], year: ["Best of the year so far", "warn"] };
 
 let current = null;   // { id, data, chart, map, marker }
+// On touch screens a drag must scroll the page, so selecting is a mode you switch on.
+const TOUCH = matchMedia("(pointer: coarse)").matches;
 
 export async function ridePage(id) {
-  const d = await api(`/api/rides/${id}`);
+  let d;
+  try {
+    d = await api(`/api/rides/${id}`);
+  } catch (e) {
+    current = null;
+    return `<p class="crumbs"><a href="#/activities">← Rides</a></p><div class="card">${empty(
+      e.message === "Ride not found" ? "This ride doesn’t exist (any more): it may have been deleted." : e.message)}</div>`;
+  }
   current = { id, data: d };
   const r = d.ride, m = d.metrics, a = d.athlete;
   const bike = [r.gear_id, [r.brand_name, r.model_name].filter(Boolean).join(" ")].filter(Boolean);
@@ -40,7 +49,8 @@ export async function ridePage(id) {
     ${d.track ? `<div class="card map-card"><div id="map" class="map"></div></div>` : ""}
     ${hasSeries ? `<div class="card">
         <div class="row spread"><h2>Ride data</h2>
-          <span class="muted small">Drag across the chart to select a part · <button class="linklike" id="reset-zoom">show all</button></span></div>
+          <span class="muted small">${TOUCH ? `<button class="btn small-btn" id="select-mode">Select a part</button>` : "Drag across the chart to select a part"}
+            · <button class="linklike" id="reset-zoom">show all</button></span></div>
         <div id="streams" class="chart" style="height:${streamHeight(d.series)}px"></div>
         <div id="range-stats"></div>
       </div>` : `<div class="card">${empty("No recorded data for this ride (e.g. a manual entry): only the totals are known.")}</div>`}
@@ -92,7 +102,7 @@ function keyStats(r, m) {
 
 function streamHeight(series) {
   const n = STREAMS.filter((s) => series[s.key]).length;
-  return 60 + n * 110;
+  return 36 + n * 110;
 }
 
 function effortsTable(efforts) {
@@ -202,6 +212,7 @@ function splitsCard(splits) {
 // ---------------------------------------------------------------- after render: charts and map
 
 export function rideAfter() {
+  if (!current) return;
   const { data: d } = current;
   const th = theme();
   if (d.track) {
@@ -273,12 +284,28 @@ function streamsChart(series, th) {
   // drag across the chart = zoom into that part
   const armBrush = () => c.dispatchAction({ type: "takeGlobalCursor", key: "brush",
                                              brushOption: { brushType: "lineX", brushMode: "single" } });
-  armBrush();
+  const disarm = () => c.dispatchAction({ type: "takeGlobalCursor", key: "brush", brushOption: { brushType: false } });
+  const modeBtn = document.getElementById("select-mode");
+  if (TOUCH) {
+    modeBtn.addEventListener("click", () => {
+      const on = !modeBtn.classList.toggle("active");
+      modeBtn.textContent = on ? "Select a part" : "Drag to select…";
+      if (on) disarm(); else armBrush();
+    });
+  } else {
+    armBrush();
+  }
   c.on("brushEnd", (ev) => {
     const range = ev.areas?.[0]?.coordRange;
     c.dispatchAction({ type: "brush", areas: [] });
     if (range && range[1] - range[0] >= 5) zoomTo(range[0], range[1]);
-    armBrush();
+    if (TOUCH) {
+      modeBtn.classList.remove("active");
+      modeBtn.textContent = "Select a part";
+      disarm();
+    } else {
+      armBrush();
+    }
   });
   c.on("datazoom", () => {
     const dz = c.getOption().dataZoom[0];

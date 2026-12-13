@@ -24,7 +24,7 @@ export async function periodsPage(params) {
   sel = { year, month };
   const d = await api(`/api/periods/${year}?${new URLSearchParams({ metric: state.metric, ...(month ? { month } : {}) })}`);
   data = d;
-  const years = [...new Set([now.getFullYear(), ...d.years])].sort((a, b) => b - a);
+  const years = [...new Set([now.getFullYear(), year, ...d.years])].sort((a, b) => b - a);
   const title = `${month ? MONTH_NAMES[month - 1] + " " : ""}${year}`;
   const cur = d.current.total, prev = d.previous.total;
 

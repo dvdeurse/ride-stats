@@ -288,7 +288,7 @@ curve werken op de tijdreeks met nullen voor stilstand (zoals gangbaar).
 ## 7. Design
 
 - Strakke, rustige interface; **licht en donker thema** (volgt het systeem, handmatig te wisselen)
-- Vaste navigatie bovenaan: **Overview · Year & Month · Activities · Settings**
+- Vaste navigatie bovenaan: **Overview · Year & Month · Rides · Settings**
 - Elke pagina: grote kerncijfers bovenaan, details en grafieken daaronder
 - Uitleg bij elke vakterm (TSS, IF, NP, CTL, …) via een tooltip
 - Kleur per categorie consequent overal: road / gravel / indoor / other
@@ -326,7 +326,8 @@ curve werken op de tijdreeks met nullen voor stilstand (zoals gangbaar).
    passages (begin en top binnen 150 m, lengte ±15 %); zelfde route = start/einde binnen 200 m, afstand ±5 %,
    gemiddeld < 150 m tussen de routes (ook Zwift-routes, binnen de virtuele wereld); heatmap van alle
    buitenritten (vereenvoudigde route per 100 m, opent op de thuisregio).
-9. Afwerking: design, thema's, responsive, lege toestanden, README met installatie-instructies
+9. **Afwerking** ✅: design, thema's, responsive (menu op eigen regel, selecteren via knop op touchscreens),
+   lege toestanden, favicon, README met installatie-instructies
 
 ---
 
