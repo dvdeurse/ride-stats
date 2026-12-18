@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "strava-stats",
+      "name": "ride-stats",
       "runtimeExecutable": "uv",
       "runtimeArgs": ["run", "uvicorn",
         "app.main:app",
